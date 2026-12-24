@@ -51,7 +51,29 @@ export function parseMarkGroups(model: UnitModel): any[] {
       cornerRadiusEnd ||
       VG_CORNERRADIUS_CHANNELS.some((prop) => getMarkPropOrConfig(prop, model.markDef, model.config));
     if (model.stack && !model.fieldDef('size') && hasCornerRadius) {
-      return getGroupsForStackedBarWithCornerRadius(model, cornerRadiusEnd);
+      const groups = getGroupsForStackedBarWithCornerRadius(model, cornerRadiusEnd);
+      if (Object.values(model.component.selection ?? {}).some((sel) => sel.type === 'point' && sel.nearest)) {
+        // The rounded bars are nested inside clipping groups. Give the Voronoi
+        // overlay a source in its own scope with the bars' ungrouped positions.
+        const [barMark] = getMarkGroup(model);
+        return [
+          ...groups,
+          {
+            name: model.getName('nearest_source'),
+            type: barMark.type,
+            from: barMark.from,
+            interactive: false,
+            aria: false,
+            encode: {
+              update: {
+                ...pick(barMark.encode.update, ['x', 'xc', 'x2', 'width', 'y', 'yc', 'y2', 'height']),
+                opacity: {value: 0},
+              },
+            },
+          },
+        ];
+      }
+      return groups;
     }
   }
 

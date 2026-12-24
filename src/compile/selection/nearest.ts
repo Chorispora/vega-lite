@@ -28,12 +28,14 @@ const nearest: SelectionCompiler<'point'> = {
       return marks;
     }
 
+    const sourceName = model.getName('nearest_source');
+    const sourceIndex = marks.findIndex((mark) => mark.name === sourceName);
     const cellDef = {
       name: model.getName(VORONOI),
       type: 'path',
       interactive: true,
       aria: false,
-      from: {data: model.getName('marks')},
+      from: {data: sourceIndex >= 0 ? sourceName : model.getName('marks')},
       encode: {
         update: {
           fill: {value: 'transparent'},
@@ -65,7 +67,7 @@ const nearest: SelectionCompiler<'point'> = {
     });
 
     if (!exists) {
-      marks.splice(index + 1, 0, cellDef);
+      marks.splice((sourceIndex >= 0 ? sourceIndex : index) + 1, 0, cellDef);
     }
 
     return marks;

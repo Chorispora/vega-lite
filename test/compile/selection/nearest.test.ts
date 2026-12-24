@@ -1,3 +1,5 @@
+import {parse, View} from 'vega';
+import {compile} from '../../../src/index.js';
 import {tooltip} from '../../../src/compile/mark/encode/index.js';
 import {parseUnitSelection} from '../../../src/compile/selection/parse.js';
 import nearest from '../../../src/compile/selection/nearest.js';
@@ -145,6 +147,37 @@ describe('Nearest Selection Transform', () => {
 
     const marks2 = nearest.marks(model, selCmpts['one'] as SelectionComponent<'point'>, marks);
     expect(nearest.marks(model, selCmpts['two'] as SelectionComponent<'point'>, marks2)).toEqual(voronoiMark());
+  });
+
+  it('renders a Voronoi overlay for rounded stacked bars', async () => {
+    const {spec} = compile({
+      width: 200,
+      height: 120,
+      data: {
+        values: [
+          {category: 'A', group: 'low', amount: 1},
+          {category: 'A', group: 'high', amount: 2},
+          {category: 'B', group: 'low', amount: 3},
+          {category: 'B', group: 'high', amount: 5},
+        ],
+      },
+      mark: {type: 'bar', cornerRadiusTopRight: 5},
+      encoding: {
+        x: {field: 'category', type: 'nominal'},
+        y: {field: 'amount', type: 'quantitative', stack: 'zero'},
+        color: {field: 'group', type: 'nominal'},
+      },
+      params: [{name: 'pickBar', select: {type: 'point', nearest: true, fields: ['group']}}],
+    });
+    const view = new View(parse(spec), {renderer: 'none'});
+    try {
+      const svg = await view.toSVG();
+      const overlay = svg.match(/class="mark-path role-mark [^"]*voronoi"[^>]*>(.*?)<\/g>/)?.[1];
+      expect(overlay?.match(/<path[^>]+d="[^"]+"/g)).toHaveLength(4);
+      expect(svg).toContain('clip-path=');
+    } finally {
+      view.finalize();
+    }
   });
 
   it('supports 1D voronoi', () => {
